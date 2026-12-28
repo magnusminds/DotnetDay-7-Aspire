@@ -20,6 +20,31 @@ flowchart LR
 | `Aspire.Web` | Blazor front end with interactive server rendering |
 | `Aspire.ServiceDefaults` | OpenTelemetry, health checks, service discovery and resilience |
 
+## Implementation notes
+
+**Orchestration** (`Aspire.AppHost/Program.cs`): the web app waits for Redis and the API before it starts.
+
+```csharp
+var cache = builder.AddRedis("cache");
+var apiService = builder.AddProject<Projects.Aspire_ApiService>("apiservice");
+
+builder.AddProject<Projects.Aspire_Web>("webfrontend")
+    .WithExternalHttpEndpoints()
+    .WithReference(cache).WaitFor(cache)
+    .WithReference(apiService).WaitFor(apiService);
+```
+
+**Shared defaults** (`Aspire.ServiceDefaults/Extensions.cs`), added with `builder.AddServiceDefaults()`:
+
+| Concern | What is configured |
+|---|---|
+| Logging, metrics, tracing | OpenTelemetry for ASP.NET Core, HTTP client and .NET runtime; OTLP export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set |
+| Resilience | Standard resilience handler on every `HttpClient` |
+| Service discovery | Enabled for every `HttpClient` |
+| Health checks | `/health` and `/alive`, in Development only |
+
+**Caching:** the Weather page streams its rendering and caches output in Redis for 5 seconds with `[OutputCache(Duration = 5)]`.
+
 ## Run
 
 Requirements: [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) or later and a running container runtime such as Docker Desktop (for Redis).
@@ -39,4 +64,4 @@ Open the Aspire dashboard link printed in the console. The API reference is at `
 
 Built by [MagnusMinds IT Solution](https://github.com/magnusminds), a software engineering company working with .NET, Azure, AI and cloud technologies.
 
-[.NET Core development services](https://www.magnusminds.net/dot-net-core-development-services-company) · [Azure cloud consulting](https://www.magnusminds.net/azure-cloud-consulting-services) · [Contact us](https://www.magnusminds.net/contact-us)
+[.NET Core development services](https://www.magnusminds.net/dot-net-core-development-services-company) · [Azure cloud consulting](https://www.magnusminds.net/azure-cloud-consulting-services) · [Case studies](https://www.magnusminds.net/case-studies) · [Contact us](https://www.magnusminds.net/contact-us)
